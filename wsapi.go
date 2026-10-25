@@ -181,6 +181,26 @@ func (s *Session) Open() error {
 	if err != nil {
 		return err
 	}
+
+	// Op 7 and Op 9 must be handled here instead of in onEvent, because
+	// onEvent closes the connection with CloseWithCode, which needs the
+	// lock that Open already holds.
+	peeked, peekErr := peekEvent(mt, m)
+	if peekErr == nil && peeked != nil && (peeked.Operation == 7 || peeked.Operation == 9) {
+		if peeked.Operation == 9 {
+			var resumable bool
+			if json.Unmarshal(peeked.RawData, &resumable) != nil || !resumable {
+				s.resumeGatewayURL = ""
+				s.sessionID = ""
+				atomic.StoreInt64(s.sequence, 0)
+			}
+		}
+
+		err = fmt.Errorf("received Op %d instead of READY/RESUMED", peeked.Operation)
+		s.log(LogWarning, "%s", err)
+		return err
+	}
+
 	e, err = s.onEvent(mt, m)
 	if err != nil {
 		return err
@@ -553,6 +573,26 @@ func (s *Session) requestGuildMembers(data requestGuildMembersData) (err error) 
 	s.wsMutex.Unlock()
 
 	return
+}
+
+// peekEvent decodes a gateway message without handling it.
+func peekEvent(messageType int, message []byte) (*Event, error) {
+	var reader io.Reader = bytes.NewReader(message)
+
+	if messageType == websocket.BinaryMessage {
+		z, err := zlib.NewReader(reader)
+		if err != nil {
+			return nil, err
+		}
+		defer z.Close()
+
+		reader = z
+	}
+
+	var e *Event
+	err := json.NewDecoder(reader).Decode(&e)
+
+	return e, err
 }
 
 // onEvent is the "event handler" for all messages received on the
