@@ -475,6 +475,41 @@ func (s *State) Role(guildID, roleID string) (*Role, error) {
 	return nil, ErrStateNotFound
 }
 
+func (s *State) roleBelow(guildID string, role *Role) string {
+	guild, err := s.Guild(guildID)
+	if err != nil {
+		return ""
+	}
+
+	s.RLock()
+	defer s.RUnlock()
+
+	var below *Role
+	for _, r := range guild.Roles {
+		if r.ID != role.ID && !r.Managed && roleAbove(role, r) && (below == nil || roleAbove(r, below)) {
+			below = r
+		}
+	}
+
+	if below == nil {
+		return ""
+	}
+
+	return below.ID
+}
+
+func roleAbove(first, second *Role) bool {
+	if first.Position != second.Position {
+		return first.Position > second.Position
+	}
+
+	if len(first.ID) != len(second.ID) {
+		return len(first.ID) < len(second.ID)
+	}
+
+	return first.ID < second.ID
+}
+
 // ChannelAdd adds a channel to the current world state, or
 // updates it if it already exists.
 // Channels may exist either as PrivateChannels or inside
@@ -1055,6 +1090,7 @@ func (s *State) OnInterface(se *Session, i interface{}) (err error) {
 			if err == nil {
 				oldCopy := *old
 				t.BeforeDelete = &oldCopy
+				t.BelowRoleID = s.roleBelow(t.GuildID, &oldCopy)
 			}
 
 			err = s.RoleRemove(t.GuildID, t.RoleID)

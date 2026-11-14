@@ -179,6 +179,7 @@ type GuildRoleDelete struct {
 	RoleID       string `json:"role_id"`
 	GuildID      string `json:"guild_id"`
 	BeforeDelete *Role  `json:"-"`
+	BelowRoleID  string `json:"-"`
 }
 
 // A GuildEmojisUpdate is the data for a guild emoji update event.
