@@ -71,6 +71,10 @@ func (s *Session) Open() error {
 		gateway = s.resumeGatewayURL
 	} else {
 		if s.gateway == "" {
+			s.gateway = s.GatewayURL
+		}
+
+		if s.gateway == "" {
 			s.gateway, err = s.Gateway()
 			if err != nil {
 				return err

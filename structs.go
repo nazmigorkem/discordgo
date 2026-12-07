@@ -100,6 +100,10 @@ type Session struct {
 	// The dialer used for WebSocket connection
 	Dialer *websocket.Dialer
 
+	// The gateway URL used for new sessions instead of the one returned by
+	// the Gateway endpoint, for example a proxy that speaks the gateway protocol.
+	GatewayURL string
+
 	// The user agent used for REST APIs
 	UserAgent string
 
